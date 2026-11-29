@@ -88,4 +88,3 @@ handler.tags = ["tools"];
 handler.command = /^(upload|tourl)$/i;
 
 export default handler;
-z
