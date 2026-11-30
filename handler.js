@@ -1048,11 +1048,11 @@ export default {
                             global.numberowner || '6281289694906',
                         ).replace(/^\+/, '')
                         await this.sendMessage(m.chat, {
-                            text: `Halo kak, bot ini khusus grup. Kakak bisa masuk ke grup bot untuk menggunakannya, ya.
+                          text: `Halo kak, bot ini khusus grup. Kakak bisa masuk ke grup bot untuk menggunakannya, ya.
 
 > Admin mohon jangan gunakan bot via private chat agar bot tidak dibanned. Terima kasih.
 
-Link Grup: ${groupLink}
+Link Grup: https://chat.whatsapp.com/FtqsG7AFyNlCGQbLrNLh55?mode=gi_t
 
 Jika berminat menyewa bot, hubungi nomor owner:
 Nomor Owner: ${ownerNumber}
@@ -1060,7 +1060,7 @@ Nomor Owner: ${ownerNumber}
 Punya masalah tugas sering terlambat? Admin punya layanan yang bisa dicoba di link berikut:
 https://task.aniqu.biz.id
 > Jika bingung, admin bisa mengarahkan dan membantu setup 🙂`,
-                        })
+                        });
                         user.gconlyNoticeSent = true
                         await global.db.write()
                     } finally {
