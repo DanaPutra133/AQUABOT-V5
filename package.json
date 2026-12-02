@@ -1,6 +1,6 @@
 {
   "name": "AQUABOT-V4",
-  "version": "RC5.2.4-zapo",
+  "version": "RC5.2.3-zapo",
   "description": "Lightweight WhatsApp Bot",
   "depecrated": false,
   "type": "module",
