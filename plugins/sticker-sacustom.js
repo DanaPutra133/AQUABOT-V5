@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { proto } from '../lib/simple.js'
 import { addExif } from '../lib/sticker.js'
+import { detectVideoCrop } from '../lib/video-crop.js'
 
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg'
 const SESSION_TIMEOUT = 60_000 // 60 detik
@@ -129,8 +130,9 @@ const toStill = (source) => transcode(source, [
   '-f', 'webp'
 ], 'webp')
 
-function toMotion(source, { inner, fps, quality }) {
+function toMotion(source, { inner, fps, quality }, crop) {
   const vf = [
+    ...(crop ? [`crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`] : []),
     `fps=${fps}`,
     `scale=${inner}:${inner}:force_original_aspect_ratio=decrease:flags=lanczos`,
     'pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
@@ -199,10 +201,11 @@ async function buildVisualSticker(source, kind, hintSeconds = 0) {
 
   if (kind === 'video') {
     const startIdx = hintSeconds > 6 ? 1 : 0
+    const crop = await detectVideoCrop(raw, { ffmpeg: FFMPEG, scratchDir: SCRATCH_DIR })
     let bestBytes = null
 
     for (let i = startIdx; i < WEBP_PROFILES.length; i++) {
-      const encoded = await toMotion(raw, WEBP_PROFILES[i])
+      const encoded = await toMotion(raw, WEBP_PROFILES[i], crop)
       const stamped = await stampExif(encoded)
       bestBytes = stamped.length <= WEBP_LIMIT ? stamped : encoded
       if (bestBytes.length <= WEBP_LIMIT) break
