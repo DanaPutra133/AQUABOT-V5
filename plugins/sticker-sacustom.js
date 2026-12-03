@@ -281,8 +281,8 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
   }
 
   const seconds = Number(payload.seconds || 0)
-  if (kind === 'video' && seconds > 15) {
-    return m.reply('Maksimal durasi video adalah 15 detik!')
+  if (kind === 'video' && seconds > 20) {
+    return m.reply('Maksimal durasi video adalah 20 detik!')
   }
 
   try {
