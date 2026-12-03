@@ -6,10 +6,10 @@ import { proto } from '../lib/simple.js'
 import { addExif } from '../lib/sticker.js'
 
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg'
-const SESSION_TIMEOUT = 30_000 // 30 detik
-const AUDIO_LIMIT = 10
-const VIDEO_LIMIT = 10
-const WEBP_LIMIT = 650 * 1024 // Batas aman ukuran stiker animasi di iOS & Android
+const SESSION_TIMEOUT = 60_000 // 60 detik
+const AUDIO_LIMIT = 20
+const VIDEO_LIMIT = 20
+const WEBP_LIMIT = 980 * 1024 // Batas aman ukuran stiker animasi di iOS & Android
 const SCRATCH_DIR = path.join(process.cwd(), 'tmp', 'sacustom')
 const OPUS_MIME = 'audio/ogg; codecs=opus'
 const WEBP_MIME = 'image/webp'
