@@ -13,7 +13,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
         }
         
         await m.reply(`🕵️‍♂️ Sedang melacak resi *${resi.trim()}*...`);
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/search/cekresi?resi=${encodeURIComponent(resi.trim())}&courier=${encodeURIComponent(courier.trim())}&apikey=${danas}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/search/cekresi?resi=${encodeURIComponent(resi.trim())}&courier=${encodeURIComponent(courier.trim())}&apikey=${danas}`;
         
         const response = await axios.get(apiUrl);
         const result = response.data;

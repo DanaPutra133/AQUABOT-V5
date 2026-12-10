@@ -7,7 +7,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     await m.reply(wait);
 
     try {
-        let res = await fetch(`https://api.danafxc.my.id/api/proxy/search/wuwa/build?apikey=${dana}&char=${encodeURIComponent(charName)}`);
+        let res = await fetch(`https://api.aniqu.site/api/proxy/search/wuwa/build?apikey=${dana}&char=${encodeURIComponent(charName)}`);
         let json = await res.json();
 
         // if (!json || json.source !== 'api' || !json.data || json.data.status !== 'success') {

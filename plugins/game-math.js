@@ -39,7 +39,7 @@ Contoh penggunaan: ${usedPrefix}math medium
 
     let json;
     try {
-    const url = `https://api.danafxc.my.id/api/proxy/games?q=math&apikey=${dana}`;
+    const url = `https://api.aniqu.site/api/proxy/games?q=math&apikey=${dana}`;
     const res = await fetch(url);
     json = await res.json();
     } catch (e) {

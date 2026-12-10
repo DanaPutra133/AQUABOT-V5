@@ -26,7 +26,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
             throw `Parameter "expiresIn" wajib ada!\n\n*Contoh:*\n${usedPrefix + command} expiresIn:7d, name:John Doe`;
         }
 
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/tools/jwt-create?apikey=${dana}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/tools/jwt-create?apikey=${dana}`;
 
         const form = new FormData();
         for (const key in payload) {

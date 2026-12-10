@@ -7,7 +7,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     await m.reply(wait);
 
     try {
-        let apiUrl = `https://api.danafxc.my.id/api/proxy/search/genshin/build?apikey=${dana}&char=${encodeURIComponent(charName)}`;
+        let apiUrl = `https://api.aniqu.site/api/proxy/search/genshin/build?apikey=${dana}&char=${encodeURIComponent(charName)}`;
         
         let res = await fetch(apiUrl);
         let json = await res.json();

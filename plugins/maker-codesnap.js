@@ -47,7 +47,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
         }
 
         const queryString = new URLSearchParams(params).toString();
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/tools/codesnap?${queryString}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/tools/codesnap?${queryString}`;
         
         const getLength = promisify(form.getLength).bind(form);
         const contentLength = await getLength();

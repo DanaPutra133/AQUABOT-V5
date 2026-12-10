@@ -10,7 +10,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     }
 
     try {
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/tools/jwt-decode?apikey=${dana}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/tools/jwt-decode?apikey=${dana}`;
         const form = new FormData();
         form.append('jwt', token);
         

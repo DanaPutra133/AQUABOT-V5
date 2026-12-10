@@ -10,7 +10,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     try {
         await m.reply(`- 🔍 Sedang mencari data untuk UID *${text}*...`);
 
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/search/genshin?uid=${text}&apikey=${dana}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/search/genshin?uid=${text}&apikey=${dana}`;
         const response = await axios.get(apiUrl);
         const result = response.data;
 

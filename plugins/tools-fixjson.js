@@ -23,7 +23,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
         if (useFileOutput) params.output = 'file';
         
         const queryString = new URLSearchParams(params).toString();
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/tools/fix-json?${queryString}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/tools/fix-json?${queryString}`;
 
         const form = new FormData();
         form.append('code', actualJson);

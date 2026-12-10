@@ -319,7 +319,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
 
       try {
         let mediaUrl = await uploadFile(img);
-        let apiUrl = `https://api.danafxc.my.id/api/proxy/tools/convertwebp2mp4?apikey=${apiKey}&url=${encodeURIComponent(mediaUrl)}`;
+        let apiUrl = `https://api.aniqu.site/api/proxy/tools/convertwebp2mp4?apikey=${apiKey}&url=${encodeURIComponent(mediaUrl)}`;
 
         let response = await axios.get(apiUrl, {
           responseType: 'arraybuffer',

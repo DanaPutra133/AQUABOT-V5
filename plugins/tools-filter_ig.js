@@ -79,7 +79,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
         }
 
         const queryString = new URLSearchParams(params).toString();
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/maker/randomfilter?${queryString}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/maker/randomfilter?${queryString}`;
 
         const response = await axios.post(apiUrl, form, {
             headers: form.getHeaders(),

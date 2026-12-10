@@ -44,7 +44,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     const contentLength = await getLength();
 
     const uploadResponse = await axios.post(
-      `https://api.danafxc.my.id/api/proxy/features/upload?apikey=${dana}`,
+      `https://api.aniqu.site/api/proxy/features/upload?apikey=${dana}`,
       form,
       {
         headers: {
@@ -67,7 +67,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     };
 
     const makerResponse = await axios.post(
-      'https://api.danafxc.my.id/api/proxy/maker/spotify-player',
+      'https://api.aniqu.site/api/proxy/maker/spotify-player',
       jsonBody,
       {
         params: {

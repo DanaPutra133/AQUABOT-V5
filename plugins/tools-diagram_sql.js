@@ -14,7 +14,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
     try {
         await m.reply('Sedang membuat diagram SQL...');
 
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/tools/sql?apikey=${dana}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/tools/sql?apikey=${dana}`;
 
         const form = new FormData();
         form.append('sql', sqlQuery);

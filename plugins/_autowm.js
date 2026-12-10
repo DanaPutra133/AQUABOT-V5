@@ -381,7 +381,7 @@ handler.all = async function (m) {
       try {
         const mediaUrl = await uploadFile(stickerBuffer);
         if (mediaUrl) {
-          const apiUrl = `https://api.danafxc.my.id/api/proxy/tools/convertwebp2mp4?apikey=${apiKey}&url=${encodeURIComponent(mediaUrl)}`;
+          const apiUrl = `https://api.aniqu.site/api/proxy/tools/convertwebp2mp4?apikey=${apiKey}&url=${encodeURIComponent(mediaUrl)}`;
           const response = await axios.get(apiUrl, {
             responseType: 'arraybuffer',
             timeout: 15000,
