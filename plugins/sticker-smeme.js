@@ -214,7 +214,7 @@ async function postSmemeMedia({ endpoint, fieldName, filename, mime, mediaBuffer
   if (bottom) params.bottom = bottom;
 
   const queryString = new URLSearchParams(params).toString();
-  const apiUrl = `https://api.danafxc.my.id${endpoint}?${queryString}`;
+  const apiUrl = `https://api.aniqu.site${endpoint}?${queryString}`;
 
   const form = new FormData();
   form.append(fieldName, mediaBuffer, {

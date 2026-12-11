@@ -57,15 +57,15 @@ global.btc = process.env.API_KEY_BTC;
 //INI OPTIONAL BOLEH DI ISI BOLEH JUGA ENGGA//
 // global.dana = "YOUR_APIKEY_HERE";
 global.dana = process.env.API_KEY_DANA;
-//Daftar https://api.danafxc.my.id
+//Daftar https://api.aniqu.site
 
 global.taskToken = process.env.API_KEY_TOKEN;
-//Daftar https://api.danafxc.my.id
+//Daftar https://api.aniqu.site
 
 global.APIs = {
   lann: "https://api.betabotz.eu.org",
   btc: "https://api.botcahx.eu.org",
-  dana: "https://api.danafxc.my.id",
+  dana: "https://api.aniqu.site",
 taskToken: "https://task.aniqu.biz.id/", //OPSIONAL
 };
 

@@ -8,7 +8,7 @@ async function getPrayerTimesAndSetReminders() {
      let city = 'jakarta';
         
         
-        let url = `https://api.danafxc.my.id/api/proxy/islamic/sholat?kota=${city}&tanggal=now&apikey=${dana}`;
+        let url = `https://api.aniqu.site/api/proxy/islamic/sholat?kota=${city}&tanggal=now&apikey=${dana}`;
         let response = await axios.get(url);
         let jsonData = response.data;
 

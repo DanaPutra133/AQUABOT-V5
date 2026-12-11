@@ -20,7 +20,7 @@ let handler = async (m, { conn, args, text, usedPrefix, command }) => {
     let imageBuffer;
     
     try {
-      const apiUrl = `https://api.danafxc.my.id/api/proxy/maker/brat?apikey=${dana}&text=${encodeURIComponent(text.substring(0, 151))}`;
+      const apiUrl = `https://api.aniqu.site/api/proxy/maker/brat?apikey=${dana}&text=${encodeURIComponent(text.substring(0, 151))}`;
 
       const response = await axios.post(apiUrl, null, {
         responseType: "arraybuffer",

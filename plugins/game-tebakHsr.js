@@ -9,7 +9,7 @@
       conn.reply(m.chat, 'Masih ada soal belum terjawab di chat ini', conn.tebakhsr[id][0])
       return;
     }
-    let src = await (await fetch(`https://api.danafxc.my.id/api/proxy/games?q=tebakHsr&apikey=${dana}`)).json()
+    let src = await (await fetch(`https://api.aniqu.site/api/proxy/games?q=tebakHsr&apikey=${dana}`)).json()
     let json = src
     if (!json) throw "Terjadi kesalahan, ulangi lagi perintah!"
     let caption = `

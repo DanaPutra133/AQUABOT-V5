@@ -16,7 +16,7 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
 
         await m.reply(`⏳ Sedang mencari gambar random dari kategori *${kategori}*...`);
         
-        const apiUrl = `https://api.danafxc.my.id/api/proxy/pict/gambar?q=${kategori}&apikey=${dana}`;
+        const apiUrl = `https://api.aniqu.site/api/proxy/pict/gambar?q=${kategori}&apikey=${dana}`;
         const response = await axios.get(apiUrl);
         const jsonData = response.data;
         

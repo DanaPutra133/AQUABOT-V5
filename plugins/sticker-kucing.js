@@ -11,7 +11,7 @@ let handler = async (m, { conn, command, text, usedPrefix }) => {
             if (!stiker || !Buffer.isBuffer(stiker)) throw new Error('Primary API gagal');
         } catch (primaryErr) {
             const query = encodeURIComponent(text?.trim() || 'kucing');
-            const fallbackRes = await fetch(`https://api.danafxc.my.id/api/proxy/search/stikerkucing?query=${query}&apikey=${dana}`);
+            const fallbackRes = await fetch(`https://api.aniqu.site/api/proxy/search/stikerkucing?query=${query}&apikey=${dana}`);
             const json = await fallbackRes.json();
 
             if (!json.status || !json.data?.urls?.length) {

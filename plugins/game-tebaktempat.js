@@ -15,7 +15,7 @@ let handler = async (m, { conn, usedPrefix }) => {
 
         let json;
         try {
-            let res = await fetch(`https://api.danafxc.my.id/api/proxy/games?q=tebaktempat&apikey=${dana}`);
+            let res = await fetch(`https://api.aniqu.site/api/proxy/games?q=tebaktempat&apikey=${dana}`);
             if (!res.ok) throw new Error('Gagal mengambil data dari API');
             let result = await res.json();
             json = result;

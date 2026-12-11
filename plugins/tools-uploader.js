@@ -54,7 +54,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
     const apiKey = typeof dana !== "undefined" ? dana : global.dana || "";
 
     const response = await axios.post(
-      `https://api.danafxc.my.id/api/proxy/features/upload?apikey=${apiKey}`,
+      `https://api.aniqu.site/api/proxy/features/upload?apikey=${apiKey}`,
       form,
       {
         headers: {

@@ -15,7 +15,7 @@ let handler = async (m, { conn, usedPrefix }) => {
 
         let json;
         try {
-            let src = await (await fetch(`https://api.danafxc.my.id/api/proxy/games?q=tebakpemainbola&apikey=${dana}`)).json()
+            let src = await (await fetch(`https://api.aniqu.site/api/proxy/games?q=tebakpemainbola&apikey=${dana}`)).json()
             json = src;
         } catch (e) {
             console.log(e);
