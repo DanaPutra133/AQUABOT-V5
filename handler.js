@@ -1060,7 +1060,7 @@ Jika berminat menyewa bot, hubungi nomor owner:
 Nomor Owner: ${ownerNumber}
 
 Punya masalah tugas sering terlambat? Admin punya layanan yang bisa dicoba di link berikut:
-https://task.aniqu.biz.id
+https://task.aniqu.site
 > Jika bingung, admin bisa mengarahkan dan membantu setup 🙂`,
                         });
                         user.gconlyNoticeSent = true

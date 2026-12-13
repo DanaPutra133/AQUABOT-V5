@@ -66,13 +66,13 @@ global.APIs = {
   lann: "https://api.betabotz.eu.org",
   btc: "https://api.botcahx.eu.org",
   dana: "https://api.aniqu.site",
-taskToken: "https://task.aniqu.biz.id/", //OPSIONAL
+taskToken: "https://task.aniqu.site/", //OPSIONAL
 };
 
 //Tidak boleh diganti atau di ubah
 global.APIKeys = {
   "https://api.betabotz.eu.org": global.lann,
-  "https://task.aniqu.biz.id/": global.taskToken, //OPSIONAL
+  "https://task.aniqu.site/": global.taskToken, //OPSIONAL
 };
 
 import fs from 'fs';
