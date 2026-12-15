@@ -37,8 +37,9 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
             throw eror;
         }
     } catch (e) {
-        throw eror;
-    }
+      console.log(e);
+      throw e;
+  }
 };
 
 handler.help = ['tiktok'];
