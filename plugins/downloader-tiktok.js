@@ -34,7 +34,8 @@ let handler = async (m, { conn, text, usedPrefix, command }) => {
             }
             return;
         } catch (e) {
-            throw eror;
+      console.log(e);
+      throw e;
         }
     } catch (e) {
       console.log(e);
