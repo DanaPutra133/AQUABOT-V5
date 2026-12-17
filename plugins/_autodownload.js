@@ -102,31 +102,37 @@ async function _xiaohongshu(url, m) {
 // DOWNLOADER TIKTOD
 async function downloadTikTok(link, m) {
 	try {
-		if (global.db.data.users[m.sender].limit > 0) {
-			const response = await fetch(`https://api.betabotz.eu.org/api/download/tiktok?url=${link}&apikey=${lann}`);
-			global.db.data.users[m.sender].limit -= 1
-			const data = await response.json();
-			if (!data.result.video) {
-				return;
-			}
-			if (data.result.video.length > 1) {
-
-				for (let v of data.result.video) {
-					await conn.sendFile(m.chat, v, null, `*Tiktok Downloader*`, m);
-					await sleep(3000)
-				}
-			} else {
-				await conn.sendMessage(m.chat, { video: { url: data.result.video[0] }, caption: `*Tiktok Downloader*` }, { mention: m })
-			}
-		}
-		else {
-			conn.reply(m.chat, 'limit kamu habis!', m);
-		}
-		return;
-	} catch (e) {
-    console.log(e);
-    throw e;
-  	}
+        if (global.db.data.users[m.sender].limit > 0) {
+            const response = await fetch(`https://api.botcahx.eu.org/api/download/tiktok?url=${link}&apikey=${btc}`);
+            const data = await response.json();
+            if (!data.result.video) return;
+            if (data.result.video.length > 1) {
+                global.db.data.users[m.sender].limit -= 1;
+                for (let v of data.result.video) {
+                    await conn.sendFile(m.chat, v, null, `🍟 *Fetching* : ${(new Date() - old) * 1} ms`, m);
+                    await _sleep(3000);
+                }
+            } else {
+                await conn.sendMessage(
+                    m.chat,
+                    {
+                        video: {
+                            url: data.result.video[0],
+                        },
+                        caption: `🍟 *Fetching* : ${(new Date() - old) * 1} ms`,
+                    },
+                    {
+                        mention: m,
+                    }
+                );
+            }
+        } else {
+            conn.reply(m.chat, "limit kamu habis!", m);
+        }
+    } catch (e) {
+        console.error(e);
+		throw e;
+    }
 }
 
 // DOWNLOADER DOUYIN
@@ -609,7 +615,7 @@ handler.before = async function (m, { conn, isPrems }) {
 
 	const tiktokRegex = /https?:\/\/(?:(?:www|vt|vm|m)\.)?tiktok\.com\/|https?:\/\/(?:www\.)?tt\.site\//i;
 	const douyinRegex = /^(?:https?:\/\/)?(?:www\.|vt\.|vm\.|t\.|v\.)?(?:douyin\.com\/)(?:\S+)?$/i;
-    const instagramRegex = /^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/)(?:tv\/|p\/|reels?\/)(?:\S+)?$/i;
+    const instagramRegex = /^(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/(?:[^\/\s]+\/)?(?:p|reels?|tv|share|stories)\/[^\s]+$/i;
 	const facebookRegex = /^(?:https?:\/\/(web\.|www\.|m\.)?(facebook|fb)\.(com|watch)\S+)?$/i;
 	const youtubeRegex = /^(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([\w\-]{11})(?:\?[\S]*)?$/i;
 	// const pinterestRegex = /^(?:https?:\/\/)?(?:[a-z]{2}\.)?pinterest\.com\/pin\/(\d+)\/?$/i;
