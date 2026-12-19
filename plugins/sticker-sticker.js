@@ -16,12 +16,10 @@ const SCRATCH_DIR = path.join(process.cwd(), 'tmp', 'sticker')
 
 const STATIC_QUALITIES = [88, 78, 66, 52, 40]
 const WEBP_PROFILES = [
-  { work: 512, fps: 15, quality: 62, comp: 4 },
-  { work: 512, fps: 12, quality: 50, comp: 5 },
-  { work: 512, fps: 10, quality: 38, comp: 5 },
-  { work: 448, fps: 10, quality: 30, comp: 5 },
-  { work: 384, fps: 8,  quality: 24, comp: 5 },
-  { work: 320, fps: 6,  quality: 18, comp: 6 }
+  { fps: 12, quality: 45, comp: 1 }, // 1-6 detik
+  { fps: 10, quality: 22, comp: 1 }, // 7-12 detik (sweet spot 1x render dari tes 12312.mp4)
+  { fps: 8,  quality: 16, comp: 1 }, // 13-20 detik
+  { fps: 6,  quality: 10, comp: 1 }  // Fallback video sangat ramai
 ]
 
 function detectImageCrop(inFile) {
@@ -192,19 +190,11 @@ function transcodeImage(inFile, quality, crop) {
   const outFile = path.join(SCRATCH_DIR, `${randomUUID()}.webp`)
   const inner = crop ? IMAGE_INNER : 512
 
- const filter = [
-    ...(crop ? [`crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`] : []),
-    `fps=${profile.fps}`,
-    ...(profile.work < 512
-      ? [
-          `scale=${profile.work}:${profile.work}:force_original_aspect_ratio=decrease:flags=area`,
-          'scale=512:512:force_original_aspect_ratio=decrease:flags=bilinear'
-        ]
-      : ['scale=512:512:force_original_aspect_ratio=decrease:flags=lanczos']
-    ),
-    'format=rgba',
+  const filter = [
+    ...(crop ? [`crop=trunc(iw*${crop.rw}):trunc(ih*${crop.rh}):trunc(iw*${crop.rx}):trunc(ih*${crop.ry})`] : []),
+    `scale=${inner}:${inner}:force_original_aspect_ratio=decrease:flags=lanczos`,
     'pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
-    'format=yuva420p'
+    'format=rgba'
   ].join(',')
 
   return new Promise((resolve, reject) => {
@@ -301,7 +291,7 @@ function transcode(source, profile, crop) {
       '-vf', filter,
       '-c:v', 'libwebp',
       '-lossless', '0',
-      '-compression_level', String(profile.comp || 4),
+      '-compression_level', '4',
       '-q:v', String(profile.quality),
       '-loop', '0',
       '-f', 'webp',
