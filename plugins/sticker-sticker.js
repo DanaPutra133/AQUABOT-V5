@@ -276,7 +276,7 @@ function transcode(source, profile, crop) {
   const filter = [
     ...(crop ? [`crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}`] : []),
     `fps=${profile.fps}`,
-    `scale=${profile.inner}:${profile.inner}:force_original_aspect_ratio=decrease:flags=lanczos`,
+    'scale=512:512:force_original_aspect_ratio=decrease:flags=bilinear',
     'pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
     'format=yuva420p'
   ].join(',')
@@ -291,7 +291,7 @@ function transcode(source, profile, crop) {
       '-vf', filter,
       '-c:v', 'libwebp',
       '-lossless', '0',
-      '-compression_level', '4',
+      '-compression_level', '1',
       '-q:v', String(profile.quality),
       '-loop', '0',
       '-f', 'webp',
