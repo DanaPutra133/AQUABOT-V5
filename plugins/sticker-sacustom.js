@@ -27,11 +27,11 @@ const OPUS_ARGS = [
 
 // Kanvas output tetap 512x512 agar kompatibel penuh di iOS, dengan FPS tinggi agar animasi mulus
 const WEBP_PROFILES = [
-  { fps: 12, quality: 45, comp: 1 }, // 1-6 detik
-  { fps: 10, quality: 22, comp: 1 }, // 7-12 detik
-  { fps: 8,  quality: 16, comp: 1 }, // 13-20 detik
-  { fps: 6,  quality: 10, comp: 1 }  // fallback video sangat ramai
-]
+  { fps: 15, quality: 45, comp: 1 }, // 1-6 detik
+  { fps: 12, quality: 22, comp: 1 }, // 7-12 detik
+  { fps: 10, quality: 16, comp: 1 }, // 13-20 detik
+  { fps: 6, quality: 10, comp: 1 }, // fallback video sangat ramai
+];
 
 const store = (conn) => (conn.sacustom = conn.sacustom && typeof conn.sacustom === 'object' ? conn.sacustom : {})
 
