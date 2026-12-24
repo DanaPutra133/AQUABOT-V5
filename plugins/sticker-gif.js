@@ -13,8 +13,12 @@ const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 const FFPROBE = process.env.FFPROBE_PATH || (
     FFMPEG === 'ffmpeg' ? 'ffprobe' : path.join(path.dirname(FFMPEG), 'ffprobe')
 );
+
+const ANIQU_API_BASE = 'https://api.aniqu.site';
+const ANIQU_API_KEY = 'dana';
+const API_TIMEOUT_MS = 25000;
+
 const CACHE_TTL = 60 * 60 * 1000;
-const API_TIMEOUT_MS = 15000;
 const soundStickerCache = global._zapoSoundStickerCache || (global._zapoSoundStickerCache = new Map());
 
 const EXT_BY_FORMAT = {
@@ -140,6 +144,38 @@ async function fetchWithTimeout(url, timeoutMs = API_TIMEOUT_MS) {
     } finally {
         clearTimeout(timer);
     }
+}
+
+async function convertViaAniquApi(buffer) {
+    const mediaUrl = await uploader(buffer);
+    const urlStr = typeof mediaUrl === 'string' ? mediaUrl.trim() : '';
+    if (!urlStr) {
+        throw new Error('uploader tidak mengembalikan URL .webp yang valid');
+    }
+
+    const apiUrl = new URL('/api/proxy/tools/convertwebp2mp4', ANIQU_API_BASE);
+    apiUrl.searchParams.set('apikey', ANIQU_API_KEY);
+    apiUrl.searchParams.set('url', urlStr);
+
+    const res = await fetchWithTimeout(apiUrl.toString(), API_TIMEOUT_MS);
+    const contentType = (res.headers?.get?.('content-type') || '').toLowerCase();
+
+    if (!res.ok) {
+        const bodyText = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${bodyText.trim().slice(0, 140)}`);
+    }
+
+    if (contentType.includes('application/json') || contentType.startsWith('text/')) {
+        const bodyText = await res.text().catch(() => '');
+        throw new Error(`Respons bukan binary (${contentType || 'unknown'}): ${bodyText.trim().slice(0, 140)}`);
+    }
+
+    const downloaded = Buffer.from(await res.arrayBuffer());
+    if (!downloaded.length) {
+        throw new Error('API mengembalikan file kosong');
+    }
+
+    return downloaded;
 }
 
 function saveSoundCache(m, webpBytes, stickerObj, audioInfo) {
@@ -484,7 +520,8 @@ async function convertToWhatsappMp4(videoOrImgBuffer, options = {}) {
     const {
         audioBuffer = null,
         sourceFormat = detectMediaFormat(videoOrImgBuffer),
-        isStatic = false
+        isStatic = false,
+        copyVideo = false
     } = options;
 
     const hasAudio = Boolean(audioBuffer && audioBuffer.length > 0);
@@ -503,6 +540,14 @@ async function convertToWhatsappMp4(videoOrImgBuffer, options = {}) {
     } catch (err) {
         cleanupFiles(tempFiles);
         throw err;
+    }
+
+    if (copyVideo && !hasAudio && sourceFormat === 'mp4') {
+        return await runFfmpeg(
+            ['-i', vidPath, '-map', '0:v:0', '-an', '-c:v', 'copy', '-movflags', '+faststart', outPath],
+            outPath,
+            tempFiles
+        );
     }
 
     let inputArgs;
@@ -535,6 +580,31 @@ async function convertToWhatsappMp4(videoOrImgBuffer, options = {}) {
         '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,format=yuv420p',
         ...(hasAudio ? ['-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', '-shortest'] : []),
         '-movflags', '+faststart',
+        outPath
+    ];
+
+    return await runFfmpeg(args, outPath, tempFiles);
+}
+
+async function convertVideoToGif(videoBuffer, sourceFormat = 'mp4') {
+    const tag = randomUUID();
+    const dir = os.tmpdir();
+    const ext = EXT_BY_FORMAT[sourceFormat] || 'mp4';
+    const inPath = path.join(dir, `togif_v_${tag}.${ext}`);
+    const outPath = path.join(dir, `togif_o_${tag}.gif`);
+    const tempFiles = [inPath, outPath];
+
+    try {
+        fs.writeFileSync(inPath, videoBuffer);
+    } catch (err) {
+        cleanupFiles(tempFiles);
+        throw err;
+    }
+
+    const args = [
+        '-i', inPath,
+        '-vf', 'fps=15,scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3',
+        '-loop', '0',
         outPath
     ];
 
@@ -576,7 +646,7 @@ async function convertLocalToMp4Source(buffer, { isLottie, inputAnimated }) {
         errors.push(`stickerToGif: ${err?.message || err}`);
     }
 
-    // 3. Cadangan WebP animasi langsung lewat sharp (tanpa langsung turun ke PNG statis)
+    // 3. Cadangan WebP animasi langsung lewat sharp (sebelum turun ke PNG statis)
     if (!isLottie && isAnimatedWebp(buffer)) {
         try {
             const sharpGif = await sharp(buffer, { animated: true }).gif().toBuffer();
@@ -650,48 +720,45 @@ let handler = async (m, { conn, usedPrefix, command }) => {
         let filename = cmd === 'toimg' ? 'image.png' : cmd === 'tomp4' ? 'video.mp4' : 'animation.gif';
         let caption = '*DONE*';
 
-        // Lewati API eksternal Betabotz untuk Lottie (.was)
-        if (!isLottie) {
+        // Gunakan api.aniqu.site khusus untuk tomp4 / togif non-Lottie (.webp)
+        if (!isLottie && (cmd === 'tomp4' || cmd === 'togif')) {
             try {
-                const mediaUrl = await uploader(buffer);
-                if (mediaUrl) {
-                    const apikey = global.lann || '';
-                    const endpoint = (cmd === 'togif' || cmd === 'tomp4') ? 'webp2mp4' : 'webp2png';
-                    const apiUrl = `https://api.betabotz.eu.org/api/tools/${endpoint}?url=${encodeURIComponent(mediaUrl)}&apikey=${encodeURIComponent(apikey)}`;
-                    const res = await fetchWithTimeout(apiUrl);
-                    const json = res.ok ? await res.json().catch(() => null) : null;
+                const downloaded = await convertViaAniquApi(buffer);
+                const fmt = detectMediaFormat(downloaded);
+                const isValidContainer = ['mp4', 'gif', 'webm', 'mov'].includes(fmt);
 
-                    if (json && json.status && json.result) {
-                        const downloadRes = await fetchWithTimeout(json.result);
-                        if (downloadRes.ok) {
-                            const downloaded = await downloadRes.buffer();
-                            const fmt = detectMediaFormat(downloaded);
+                if (isValidContainer) {
+                    const probe = await probeMedia(downloaded, fmt);
+                    const animatedOk = !inputAnimated || isAnimatedOutput(downloaded, fmt, probe);
 
-                            if (cmd === 'tomp4') {
-                                const probe = await probeMedia(downloaded, fmt);
-                                const isValidContainer = ['mp4', 'gif', 'webm', 'mov'].includes(fmt);
-                                const animatedOk = !inputAnimated || isAnimatedOutput(downloaded, fmt, probe);
-
-                                if (isValidContainer && animatedOk) {
-                                    finalBuffer = downloaded;
-                                    finalFormat = fmt;
-                                    finalProbe = probe;
-                                    fromExternalApi = true;
-                                    success = true;
-                                } else {
-                                    console.warn(`tomp4: hasil API Betabotz diabaikan (fmt=${fmt}, frames=${probe?.frames}, inputAnimated=${inputAnimated})`);
-                                }
-                            } else {
+                    if (animatedOk) {
+                        if (cmd === 'togif') {
+                            if (fmt === 'gif') {
                                 finalBuffer = downloaded;
-                                finalFormat = fmt;
-                                fromExternalApi = true;
+                                finalFormat = 'gif';
+                                finalProbe = probe;
+                                success = true;
+                            } else {
+                                finalBuffer = await convertVideoToGif(downloaded, fmt);
+                                finalFormat = 'gif';
                                 success = true;
                             }
+                            fromExternalApi = true;
+                        } else {
+                            finalBuffer = downloaded;
+                            finalFormat = fmt;
+                            finalProbe = probe;
+                            fromExternalApi = true;
+                            success = true;
                         }
+                    } else {
+                        console.warn(`tomp4: hasil api.aniqu.site diabaikan (fmt=${fmt}, frames=${probe?.frames}, inputAnimated=${inputAnimated})`);
                     }
+                } else {
+                    console.warn(`tomp4: format binary api.aniqu.site tidak valid (fmt=${fmt})`);
                 }
             } catch (e) {
-                console.warn('sticker: API Betabotz gagal/timeout, beralih ke konversi lokal...', e?.message || e);
+                console.warn('sticker: api.aniqu.site gagal/timeout, beralih ke konversi lokal...', e?.message || e);
             }
         }
 
@@ -732,7 +799,7 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             }
         }
 
-        // Pastikan output .tomp4 selalu MP4 H.264 yuv420p + faststart yang asli (bukan GIF berlabel .mp4)
+        // Pastikan output .tomp4 selalu MP4 H.264 yuv420p + faststart yang valid untuk WhatsApp
         if (cmd === 'tomp4' && finalBuffer?.length) {
             filename = 'video.mp4';
             if (finalFormat === 'unknown') {
@@ -762,13 +829,24 @@ let handler = async (m, { conn, usedPrefix, command }) => {
                     sourceFormat: finalFormat,
                     isStatic: isStaticSource
                 });
+            } else if (fromExternalApi && finalFormat === 'mp4') {
+                try {
+                    finalBuffer = await convertToWhatsappMp4(finalBuffer, {
+                        audioBuffer: null,
+                        sourceFormat: 'mp4',
+                        isStatic: false,
+                        copyVideo: true
+                    });
+                } catch {
+                    // Tetap kirim binary asli jika stream-copy tidak diperlukan
+                }
             }
         }
 
         if (finalBuffer && finalBuffer.length) {
             await conn.sendFile(m.chat, finalBuffer, filename, caption, m);
         } else {
-            await m.reply('❌ Error: Gagal mengonversi file, baik via server API maupun lokal.');
+            await m.reply('❌ Error: Gagal mengonversi file, baik via api.aniqu.site maupun lokal.');
         }
 
     } catch (err) {
