@@ -11,11 +11,16 @@ import { stickerToImage, stickerToGif, stickerToMp4, detectStickerKind, STICKER_
 
 const FFMPEG = process.env.FFMPEG_PATH || 'ffmpeg';
 const FFPROBE = process.env.FFPROBE_PATH || (
-    FFMPEG === 'ffmpeg' ? 'ffprobe' : path.join(path.dirname(FFMPEG), 'ffprobe')
+    FFMPEG === 'ffmpeg'
+        ? 'ffprobe'
+        : path.join(
+            path.dirname(FFMPEG),
+            path.basename(FFMPEG).toLowerCase().endsWith('.exe') ? 'ffprobe.exe' : 'ffprobe'
+        )
 );
 
 const ANIQU_API_BASE = 'https://api.aniqu.site';
-const ANIQU_API_KEY = dana;
+const ANIQU_API_KEY = 'dana';
 const API_TIMEOUT_MS = 25000;
 
 const CACHE_TTL = 60 * 60 * 1000;
@@ -69,30 +74,56 @@ function detectMediaFormat(buf) {
         buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
         buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
     ) return 'webp';
-    if (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) return 'mp4';
+    if (buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) {
+        return buf.subarray(8, 12).toString('ascii') === 'qt  ' ? 'mov' : 'mp4';
+    }
     if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'webm';
     return 'unknown';
 }
 
-function isAnimatedWebp(buf) {
-    if (detectMediaFormat(buf) !== 'webp') return false;
+function getWebpAnimationInfo(buf) {
+    if (detectMediaFormat(buf) !== 'webp') {
+        return { animated: false, frameCount: 0, totalDurationSec: 0 };
+    }
+
     let offset = 12;
+    let animated = false;
+    let frameCount = 0;
+    let totalMs = 0;
+
     while (offset + 8 <= buf.length) {
         const fourCC = buf.subarray(offset, offset + 4).toString('ascii');
         const chunkSize = buf.readUInt32LE(offset + 4);
         const dataStart = offset + 8;
 
-        if (fourCC === 'VP8X' && dataStart < buf.length) {
-            if ((buf[dataStart] & 0x02) !== 0) return true;
-        } else if (fourCC === 'ANIM' || fourCC === 'ANMF') {
-            return true;
+        if (dataStart + chunkSize > buf.length) break;
+
+        if (fourCC === 'VP8X' && chunkSize >= 1) {
+            if ((buf[dataStart] & 0x02) !== 0) animated = true;
+        } else if (fourCC === 'ANIM') {
+            animated = true;
+        } else if (fourCC === 'ANMF' && chunkSize >= 16) {
+            animated = true;
+            frameCount++;
+            // Payload ANMF byte 12..14 = durasi frame dalam ms (uint24 LE)
+            const rawMs = buf[dataStart + 12] | (buf[dataStart + 13] << 8) | (buf[dataStart + 14] << 16);
+            totalMs += rawMs > 0 ? rawMs : 100;
         }
 
         const next = dataStart + chunkSize + (chunkSize & 1);
         if (next <= offset) break;
         offset = next;
     }
-    return false;
+
+    return {
+        animated: animated || frameCount > 1,
+        frameCount,
+        totalDurationSec: totalMs / 1000
+    };
+}
+
+function isAnimatedWebp(buf) {
+    return getWebpAnimationInfo(buf).animated;
 }
 
 function countGifFrames(buf) {
@@ -396,7 +427,7 @@ function probeMedia(buffer, formatHint = null) {
             '-v', 'error',
             '-select_streams', 'v:0',
             ...(fmt === 'gif' ? ['-count_frames'] : []),
-            '-show_entries', 'stream=codec_name,pix_fmt,width,height,nb_frames,nb_read_frames,duration',
+            '-show_entries', 'stream=codec_name,pix_fmt,width,height,nb_frames,nb_read_frames,duration:format=duration',
             '-of', 'json',
             filePath
         ];
@@ -427,13 +458,24 @@ function probeMedia(buffer, formatHint = null) {
                 const s = parsed?.streams?.[0];
                 if (!s) {
                     return finish({
-                        format: fmt, hasVideo: false, codec: null, pixFmt: null,
-                        width: 0, height: 0, frames: 0, duration: 0
+                        format: fmt,
+                        hasVideo: false,
+                        codec: null,
+                        pixFmt: null,
+                        width: 0,
+                        height: 0,
+                        frames: 0,
+                        duration: 0
                     });
                 }
+
                 const rawFrames = s.nb_read_frames ?? s.nb_frames;
                 const parsedFrames = /^\d+$/.test(String(rawFrames)) ? Number(rawFrames) : null;
-                const parsedDuration = Number.isFinite(Number(s.duration)) ? Number(s.duration) : 0;
+                const streamDur = Number(s.duration);
+                const formatDur = Number(parsed?.format?.duration);
+                const parsedDuration = Number.isFinite(streamDur) && streamDur > 0
+                    ? streamDur
+                    : (Number.isFinite(formatDur) && formatDur > 0 ? formatDur : 0);
 
                 finish({
                     format: fmt,
@@ -472,6 +514,29 @@ function needsWhatsappMp4Transcode(fmt, probe, fromExternalApi = false) {
     if (probe.pixFmt !== 'yuv420p') return true;
     if (probe.width % 2 !== 0 || probe.height % 2 !== 0) return true;
     return false;
+}
+
+function computeSpeedCorrection(webpInfo, probe) {
+    if (webpInfo.frameCount <= 1 || webpInfo.totalDurationSec <= 0 || !probe || probe.duration <= 0) {
+        return { speedFactor: 1, targetFps: null };
+    }
+
+    const ratio = webpInfo.totalDurationSec / probe.duration;
+    // Koreksi otomatis hanya jika selisih durasi > 12%
+    if (ratio < 1.12 && ratio > 0.88) {
+        return { speedFactor: 1, targetFps: null };
+    }
+
+    const speedFactor = Math.min(8, Math.max(0.25, ratio));
+    const targetFps = probe.frames && probe.frames > 1
+        ? Math.min(30, Math.max(8, Math.round(probe.frames / webpInfo.totalDurationSec)))
+        : null;
+
+    console.log(
+        `tomp4: koreksi speed API (webp=${webpInfo.totalDurationSec.toFixed(2)}s, api=${probe.duration.toFixed(2)}s, setpts=${speedFactor.toFixed(2)}x${targetFps ? `, fps=${targetFps}` : ''})`
+    );
+
+    return { speedFactor, targetFps };
 }
 
 function runFfmpeg(args, outPath, tempFiles = [], timeout = 45000) {
@@ -521,10 +586,13 @@ async function convertToWhatsappMp4(videoOrImgBuffer, options = {}) {
         audioBuffer = null,
         sourceFormat = detectMediaFormat(videoOrImgBuffer),
         isStatic = false,
-        copyVideo = false
+        copyVideo = false,
+        speedFactor = 1,
+        targetFps = null
     } = options;
 
     const hasAudio = Boolean(audioBuffer && audioBuffer.length > 0);
+    const needsSpeedFix = !isStatic && Math.abs(speedFactor - 1) > 0.001;
     const tag = randomUUID();
     const dir = os.tmpdir();
     const ext = EXT_BY_FORMAT[sourceFormat] || (isStatic ? 'png' : 'mp4');
@@ -542,7 +610,7 @@ async function convertToWhatsappMp4(videoOrImgBuffer, options = {}) {
         throw err;
     }
 
-    if (copyVideo && !hasAudio && sourceFormat === 'mp4') {
+    if (copyVideo && !hasAudio && !needsSpeedFix && sourceFormat === 'mp4') {
         return await runFfmpeg(
             ['-i', vidPath, '-map', '0:v:0', '-an', '-c:v', 'copy', '-movflags', '+faststart', outPath],
             outPath,
@@ -557,17 +625,19 @@ async function convertToWhatsappMp4(videoOrImgBuffer, options = {}) {
         inputArgs = hasAudio
             ? ['-f', 'gif', '-ignore_loop', '0', '-i', vidPath]
             : ['-f', 'gif', '-i', vidPath];
-    } else if (sourceFormat === 'webp') {
-        inputArgs = hasAudio ? ['-stream_loop', '-1', '-i', vidPath] : ['-i', vidPath];
     } else {
-        inputArgs = hasAudio
-            ? ['-stream_loop', '-1', '-fflags', '+genpts', '-i', vidPath]
-            : ['-fflags', '+genpts', '-i', vidPath];
+        // Tanpa -fflags +genpts agar timestamp asli video tetap bersih
+        inputArgs = hasAudio ? ['-stream_loop', '-1', '-i', vidPath] : ['-i', vidPath];
     }
 
     if (hasAudio && audPath) {
         inputArgs.push('-i', audPath);
     }
+
+    const filters = [];
+    if (needsSpeedFix) filters.push(`setpts=${speedFactor.toFixed(4)}*(PTS-STARTPTS)`);
+    if (needsSpeedFix && targetFps) filters.push(`fps=${targetFps}`);
+    filters.push('scale=trunc(iw/2)*2:trunc(ih/2)*2', 'setsar=1', 'format=yuv420p');
 
     const args = [
         ...inputArgs,
@@ -577,7 +647,7 @@ async function convertToWhatsappMp4(videoOrImgBuffer, options = {}) {
         '-preset', 'veryfast',
         '-crf', '23',
         '-pix_fmt', 'yuv420p',
-        '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,format=yuv420p',
+        '-vf', filters.join(','),
         ...(hasAudio ? ['-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', '-shortest'] : []),
         '-movflags', '+faststart',
         outPath
@@ -586,7 +656,11 @@ async function convertToWhatsappMp4(videoOrImgBuffer, options = {}) {
     return await runFfmpeg(args, outPath, tempFiles);
 }
 
-async function convertVideoToGif(videoBuffer, sourceFormat = 'mp4') {
+async function convertVideoToGif(videoBuffer, sourceFormat = 'mp4', options = {}) {
+    const { speedFactor = 1, targetFps = 15 } = options;
+    const needsSpeedFix = Math.abs(speedFactor - 1) > 0.001;
+    const fps = targetFps || 15;
+
     const tag = randomUUID();
     const dir = os.tmpdir();
     const ext = EXT_BY_FORMAT[sourceFormat] || 'mp4';
@@ -601,9 +675,10 @@ async function convertVideoToGif(videoBuffer, sourceFormat = 'mp4') {
         throw err;
     }
 
+    const speedPrefix = needsSpeedFix ? `setpts=${speedFactor.toFixed(4)}*(PTS-STARTPTS),` : '';
     const args = [
         '-i', inPath,
-        '-vf', 'fps=15,scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3',
+        '-vf', `${speedPrefix}fps=${fps},scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3`,
         '-loop', '0',
         outPath
     ];
@@ -696,12 +771,13 @@ let handler = async (m, { conn, usedPrefix, command }) => {
         }
 
         const isLottie = safeDetectKind(buffer) === STICKER_KIND.LOTTIE;
+        const webpInfo = getWebpAnimationInfo(buffer);
         const inputAnimated =
             isLottie ||
             Boolean(stickerObj?.isAnimated) ||
             Boolean(q?.isAnimated) ||
             detectMediaFormat(buffer) === 'gif' ||
-            isAnimatedWebp(buffer);
+            webpInfo.animated;
 
         let audioBuffer = null;
         if (cmd === 'tomp4') {
@@ -717,6 +793,8 @@ let handler = async (m, { conn, usedPrefix, command }) => {
         let finalFormat = 'unknown';
         let finalProbe = null;
         let isStaticSource = false;
+        let speedFactor = 1;
+        let targetFps = null;
         let filename = cmd === 'toimg' ? 'image.png' : cmd === 'tomp4' ? 'video.mp4' : 'animation.gif';
         let caption = '*DONE*';
 
@@ -732,18 +810,19 @@ let handler = async (m, { conn, usedPrefix, command }) => {
                     const animatedOk = !inputAnimated || isAnimatedOutput(downloaded, fmt, probe);
 
                     if (animatedOk) {
+                        const correction = computeSpeedCorrection(webpInfo, probe);
+                        speedFactor = correction.speedFactor;
+                        targetFps = correction.targetFps;
+
                         if (cmd === 'togif') {
-                            if (fmt === 'gif') {
+                            if (fmt === 'gif' && Math.abs(speedFactor - 1) <= 0.001) {
                                 finalBuffer = downloaded;
-                                finalFormat = 'gif';
-                                finalProbe = probe;
-                                success = true;
                             } else {
-                                finalBuffer = await convertVideoToGif(downloaded, fmt);
-                                finalFormat = 'gif';
-                                success = true;
+                                finalBuffer = await convertVideoToGif(downloaded, fmt, { speedFactor, targetFps });
                             }
+                            finalFormat = 'gif';
                             fromExternalApi = true;
+                            success = true;
                         } else {
                             finalBuffer = downloaded;
                             finalFormat = fmt;
@@ -799,19 +878,23 @@ let handler = async (m, { conn, usedPrefix, command }) => {
             }
         }
 
-        // Pastikan output .tomp4 selalu MP4 H.264 yuv420p + faststart yang valid untuk WhatsApp
+        // Pastikan output .tomp4 selalu MP4 H.264 yuv420p + faststart + kecepatan normal
         if (cmd === 'tomp4' && finalBuffer?.length) {
             filename = 'video.mp4';
             if (finalFormat === 'unknown') {
                 finalFormat = detectMediaFormat(finalBuffer);
             }
 
+            const needsSpeedFix = Math.abs(speedFactor - 1) > 0.001;
+
             if (audioBuffer?.length) {
                 try {
                     finalBuffer = await convertToWhatsappMp4(finalBuffer, {
                         audioBuffer,
                         sourceFormat: finalFormat,
-                        isStatic: isStaticSource
+                        isStatic: isStaticSource,
+                        speedFactor,
+                        targetFps
                     });
                 } catch (muxErr) {
                     console.warn('tomp4: gagal mux audio, mencoba tanpa audio:', muxErr?.message || muxErr);
@@ -819,15 +902,19 @@ let handler = async (m, { conn, usedPrefix, command }) => {
                     finalBuffer = await convertToWhatsappMp4(finalBuffer, {
                         audioBuffer: null,
                         sourceFormat: finalFormat,
-                        isStatic: false
+                        isStatic: false,
+                        speedFactor,
+                        targetFps
                     });
                     caption = '*DONE*\n_(Catatan: audio stiker gagal digabung)_';
                 }
-            } else if (needsWhatsappMp4Transcode(finalFormat, finalProbe, fromExternalApi)) {
+            } else if (needsSpeedFix || needsWhatsappMp4Transcode(finalFormat, finalProbe, fromExternalApi)) {
                 finalBuffer = await convertToWhatsappMp4(finalBuffer, {
                     audioBuffer: null,
                     sourceFormat: finalFormat,
-                    isStatic: isStaticSource
+                    isStatic: isStaticSource,
+                    speedFactor,
+                    targetFps
                 });
             } else if (fromExternalApi && finalFormat === 'mp4') {
                 try {
