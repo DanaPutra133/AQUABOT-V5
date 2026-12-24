@@ -15,7 +15,7 @@ const FFPROBE = process.env.FFPROBE_PATH || (
 );
 
 const ANIQU_API_BASE = 'https://api.aniqu.site';
-const ANIQU_API_KEY = 'dana';
+const ANIQU_API_KEY = dana;
 const API_TIMEOUT_MS = 25000;
 
 const CACHE_TTL = 60 * 60 * 1000;
